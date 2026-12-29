@@ -20,6 +20,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "deb", "appimage"]
+    "targets": ["nsis", "deb", "appimage"],
+    "externalBin": [
+      "../src-fake-window/target/release/fake-window"
+    ]
   }
 }

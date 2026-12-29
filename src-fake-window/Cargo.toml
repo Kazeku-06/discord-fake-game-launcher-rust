@@ -1,8 +1,18 @@
 [package]
 name = "fake-window"
-version = "0.1.0"
+version = "0.5.0"
 edition = "2021"
+description = "Minimal GUI window stub for Discord game detection"
 
 [[bin]]
 name = "fake-window"
 path = "src/main.rs"
+
+[dependencies]
+# winit provides the cross-platform window event loop.
+# 0.29.x is the last version before the 0.30 breaking changes;
+# use it for stability and wide platform support.
+winit = "0.29"
+
+[target.'cfg(windows)'.dependencies]
+# No extra deps needed — winit handles the Windows GUI subsystem
