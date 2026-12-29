@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "fs-access",
+  "description": "Filesystem access to app data directory",
+  "windows": ["main"],
+  "permissions": [
+    "core:fs:allow-read-file",
+    "core:fs:allow-write-file",
+    "core:fs:allow-read-dir",
+    "core:fs:allow-create-dir",
+    "core:fs:allow-copy-file",
+    "core:fs:allow-exists",
+    "core:fs:allow-remove-file"
+  ]
+}

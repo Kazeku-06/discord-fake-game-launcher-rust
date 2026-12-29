@@ -1,0 +1,6 @@
+[workspace]
+members = [
+    "src-tauri",
+    "src-fake-window",
+]
+resolver = "2"

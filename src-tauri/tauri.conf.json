@@ -1,0 +1,25 @@
+{
+  "productName": "Discord Fake Game Launcher",
+  "version": "0.5.0",
+  "identifier": "com.jeardey.discordfakegamelauncher",
+  "build": {
+    "frontendDist": "../frontend"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Discord Fake Game Launcher",
+        "width": 1100,
+        "height": 700,
+        "minWidth": 900,
+        "minHeight": 600,
+        "decorations": false,
+        "backgroundColor": "#36393f"
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb", "appimage"]
+  }
+}
