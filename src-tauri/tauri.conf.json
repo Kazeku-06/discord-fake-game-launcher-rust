@@ -1,7 +1,7 @@
 {
   "productName": "Discord Fake Game Launcher",
   "version": "0.5.0",
-  "identifier": "com.jeardey.discordfakegamelauncher",
+  "identifier": "com.kazeku06.discordfakegamelauncher",
   "build": {
     "frontendDist": "../frontend"
   },
@@ -23,7 +23,7 @@
     "updater": {
       "pubkey": "PLACEHOLDER_REPLACE_WITH_REAL_KEY",
       "endpoints": [
-        "https://github.com/Jeardey/discord-fake-game-launcher/releases/latest/download/latest.json"
+        "https://github.com/Kazeku-06/discord-fake-game-launcher-rust/releases/latest/download/latest.json"
       ]
     }
   },
