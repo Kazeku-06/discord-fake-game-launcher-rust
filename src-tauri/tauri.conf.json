@@ -6,6 +6,7 @@
     "frontendDist": "../frontend"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "Discord Fake Game Launcher",
@@ -17,6 +18,14 @@
         "backgroundColor": "#36393f"
       }
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "PLACEHOLDER_REPLACE_WITH_REAL_KEY",
+      "endpoints": [
+        "https://github.com/Jeardey/discord-fake-game-launcher/releases/latest/download/latest.json"
+      ]
+    }
   },
   "bundle": {
     "active": true,

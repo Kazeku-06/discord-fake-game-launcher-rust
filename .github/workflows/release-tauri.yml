@@ -1,0 +1,141 @@
+name: Release Tauri App
+
+# Triggered by version tags like v1.2.3 (distinct from the Electron release_X.Y.Z tags).
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+# ── Notes ────────────────────────────────────────────────────────────────────
+#
+# REQUIRED SECRETS (set in GitHub repo → Settings → Secrets and variables → Actions):
+#   TAURI_SIGNING_PRIVATE_KEY          — private key for update-package signing
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD — passphrase for the key above
+#
+# Generate with:   cargo tauri signer generate -w ~/.tauri/app.key
+# Then copy the printed public key into tauri.conf.json → plugins.updater.pubkey
+#
+# CROSS-COMPILATION NOTES:
+#   The Windows NSIS installer is cross-compiled from this Ubuntu runner using
+#   the MinGW-w64 toolchain (gcc-mingw-w64-x86-64).  If that toolchain is
+#   insufficient for a future dependency (e.g. a crate that needs MSVC intrinsics
+#   or Windows SDK headers), replace it with cargo-xwin:
+#
+#     cargo install cargo-xwin
+#     cargo xwin build --release --target x86_64-pc-windows-msvc --manifest-path src-tauri/Cargo.toml
+#
+#   cargo-xwin downloads the MSVC headers automatically via xwin, which avoids
+#   the need for a Windows runner while still using the MSVC ABI.
+#
+# ─────────────────────────────────────────────────────────────────────────────
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ── System packages ──────────────────────────────────────────────────
+      # libwebkit2gtk-4.1-dev  — Tauri WebView on Linux (GTK4 / webkit2gtk 4.1)
+      # libappindicator3-dev   — system-tray support
+      # librsvg2-dev           — icon rasterisation
+      # patchelf               — rewrites RPATH in AppImage binaries
+      # gcc-mingw-w64-x86-64 / g++-mingw-w64-x86-64
+      #                        — MinGW cross-compiler for Windows target
+      # nsis                   — Nullsoft Scriptable Install System (NSIS) bundler
+      #                          required by tauri-bundler to produce the .exe installer
+      - name: Install system dependencies (Linux + cross-compile toolchain)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            gcc-mingw-w64-x86-64 \
+            g++-mingw-w64-x86-64 \
+            nsis
+
+      # ── Rust toolchain ───────────────────────────────────────────────────
+      - name: Set up Rust (stable + Windows + Linux targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu,x86_64-pc-windows-gnu
+
+      - name: Cache Rust build artefacts
+        uses: Swatinem/rust-cache@v2
+
+      # ── Tauri CLI ────────────────────────────────────────────────────────
+      - name: Install Tauri CLI v2
+        run: cargo install tauri-cli --version "^2" --locked
+
+      # ── Tests ────────────────────────────────────────────────────────────
+      - name: Run cargo tests (native Linux)
+        run: cargo test --workspace
+        env:
+          RUST_BACKTRACE: 1
+
+      # ── fake-window sidecar: Windows cross-compile ───────────────────────
+      # Tauri resolves an externalBin sidecar by looking for a file named
+      # <binary>-<target-triple>[.exe] next to the binary configured in
+      # tauri.conf.json → bundle.externalBin.
+      # We build both platform variants and rename them accordingly so that
+      # each `cargo tauri build --target` step picks up the right one.
+      - name: Build fake-window sidecar — Windows (cross-compile)
+        run: |
+          cargo build --release \
+            --target x86_64-pc-windows-gnu \
+            --manifest-path src-fake-window/Cargo.toml
+          mkdir -p src-fake-window/target/release
+          cp src-fake-window/target/x86_64-pc-windows-gnu/release/fake-window.exe \
+             src-fake-window/target/release/fake-window-x86_64-pc-windows-gnu.exe
+        env:
+          # Tell the MinGW linker to use the cross-linker
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
+
+      - name: Build fake-window sidecar — Linux (native)
+        run: |
+          cargo build --release \
+            --manifest-path src-fake-window/Cargo.toml
+          cp src-fake-window/target/release/fake-window \
+             src-fake-window/target/release/fake-window-x86_64-unknown-linux-gnu
+
+      # ── Windows NSIS installer (cross-compile) ───────────────────────────
+      - name: Build Tauri app — Windows NSIS installer (cross-compile)
+        run: |
+          cargo tauri build \
+            --target x86_64-pc-windows-gnu \
+            --bundles nsis
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      # ── Linux packages (native) ──────────────────────────────────────────
+      - name: Build Tauri app — Linux .deb + AppImage (native)
+        run: |
+          cargo tauri build --bundles deb,appimage
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      # ── Upload all artefacts to GitHub Release ───────────────────────────
+      # softprops/action-gh-release creates the release (or reuses an existing
+      # draft) for the pushed tag and attaches every matched file.
+      # latest.json files are the Tauri updater manifests; both platform variants
+      # are uploaded so the updater endpoint can serve either OS.
+      - name: Upload release artefacts
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/*.exe
+            src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/latest.json
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/appimage/latest.json
